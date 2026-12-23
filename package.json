@@ -1,0 +1,18 @@
+{
+  "name": "client-management-system",
+  "version": "1.0.0",
+  "description": "Full-Stack MERN Client Management System with client registration, project tracking, status pipeline, client dashboard, and admin dashboard.",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -n API,WEB -c indigo,emerald \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start",
+    "seed": "npm --prefix server run seed"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
