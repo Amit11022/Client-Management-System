@@ -67,7 +67,6 @@ export async function getAdminDashboard(req, res, next) {
     const pendingProjects = projects.filter((p) => p.status === 'Pending').length;
     const inReviewProjects = projects.filter((p) => p.status === 'In Review').length;
     const completedProjects = projects.filter((p) => p.status === 'Completed').length;
-    const onHoldProjects = projects.filter((p) => p.status === 'On Hold').length;
     const overdueProjects = projects.filter(
       (p) => p.dueDate && new Date(p.dueDate) < now && p.status !== 'Completed'
     ).length;
@@ -99,7 +98,6 @@ export async function getAdminDashboard(req, res, next) {
         pendingProjects,
         inReviewProjects,
         completedProjects,
-        onHoldProjects,
         overdueProjects,
         totalBudget,
         avgProgress,

@@ -23,6 +23,7 @@ const activitySchema = new mongoose.Schema(
       type: String,
       enum: [
         'client_registered',
+        'client_created',
         'client_status_changed',
         'project_created',
         'project_updated',
@@ -30,6 +31,7 @@ const activitySchema = new mongoose.Schema(
         'milestone_added',
         'milestone_toggled',
         'comment_added',
+        'comment_deleted',
         'project_deleted',
       ],
       required: true,
@@ -39,10 +41,6 @@ const activitySchema = new mongoose.Schema(
       required: true,
       trim: true,
       maxlength: 300,
-    },
-    meta: {
-      type: mongoose.Schema.Types.Mixed,
-      default: {},
     },
   },
   {

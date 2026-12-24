@@ -7,19 +7,24 @@ import {
   Trash2,
   ExternalLink,
   FolderKanban,
+  Download,
+  AlertCircle,
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import { PriorityBadge } from '../components/StatusBadge';
 import ProgressBar from '../components/ProgressBar';
 import EmptyState from '../components/EmptyState';
 import ProjectModal from '../components/ProjectModal';
+import ConfirmModal from '../components/ConfirmModal';
 import api from '../api/client';
 import {
   PROJECT_STATUSES,
   PROJECT_PRIORITIES,
+  PROJECT_SORTS,
   formatCurrency,
   formatDate,
   isOverdue,
+  downloadCSV,
 } from '../utils/formatters';
 
 export default function AdminProjects() {
@@ -30,8 +35,12 @@ export default function AdminProjects() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [clientFilter, setClientFilter] = useState('');
+  const [sortBy, setSortBy] = useState('-updatedAt');
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -53,10 +62,11 @@ export default function AdminProjects() {
   const fetchProjects = useCallback(async () => {
     setLoading(true);
     try {
-      const params = {};
+      const params = { sort: sortBy };
       if (statusFilter !== 'All') params.status = statusFilter;
       if (priorityFilter !== 'All') params.priority = priorityFilter;
       if (clientFilter) params.clientId = clientFilter;
+      if (overdueOnly) params.overdue = 'true';
       if (search.trim()) params.search = search.trim();
       const { data } = await api.get('/projects', { params });
       setProjects(data.projects || []);
@@ -65,7 +75,7 @@ export default function AdminProjects() {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter, priorityFilter, clientFilter, search]);
+  }, [statusFilter, priorityFilter, clientFilter, overdueOnly, sortBy, search]);
 
   useEffect(() => {
     fetchClients();
@@ -108,17 +118,37 @@ export default function AdminProjects() {
     }
   };
 
-  const handleDelete = async (project) => {
-    if (!window.confirm(`Delete "${project.title}"? This action cannot be undone.`)) {
-      return;
-    }
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.delete(`/projects/${project._id}`);
-      setProjects((prev) => prev.filter((p) => p._id !== project._id));
+      await api.delete(`/projects/${deleteTarget._id}`);
+      setProjects((prev) => prev.filter((p) => p._id !== deleteTarget._id));
+      setDeleteTarget(null);
       showToast('Project deleted.');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setDeleting(false);
     }
+  };
+
+  const handleExportCSV = () => {
+    downloadCSV(
+      `projects-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Title', 'Category', 'Client', 'Status', 'Priority', 'Progress %', 'Budget (USD)', 'Due Date', 'Tags'],
+      projects.map((p) => [
+        p.title,
+        p.category,
+        p.client?.company || p.client?.name || '',
+        p.status,
+        p.priority,
+        p.progress,
+        p.budget,
+        formatDate(p.dueDate),
+        (p.tags || []).join('; '),
+      ])
+    );
   };
 
   return (
@@ -126,17 +156,28 @@ export default function AdminProjects() {
       title="Project Tracking"
       subtitle="Create, assign, filter, and update project statuses across all clients."
       actions={
-        <button
-          type="button"
-          onClick={() => {
-            setEditingProject(null);
-            setModalOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <Plus className="h-4 w-4" />
-          New Project
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={projects.length === 0}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingProject(null);
+              setModalOpen(true);
+            }}
+            className="btn-primary"
+          >
+            <Plus className="h-4 w-4" />
+            New Project
+          </button>
+        </div>
       }
     >
       {toast && (
@@ -151,13 +192,13 @@ export default function AdminProjects() {
       )}
 
       <div className="card-surface mb-5 p-4">
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-5">
           <div className="relative md:col-span-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               className="input-field pl-9"
-              placeholder="Search projects..."
+              placeholder="Search title, tags..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -198,6 +239,36 @@ export default function AdminProjects() {
               </option>
             ))}
           </select>
+          <select
+            className="input-field"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort projects"
+          >
+            {PROJECT_SORTS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <button
+            type="button"
+            onClick={() => setOverdueOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+              overdueOnly
+                ? 'bg-rose-600 text-white'
+                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <AlertCircle className="h-3.5 w-3.5" />
+            Overdue Only
+          </button>
+          <span className="text-xs text-slate-500">
+            Showing <strong className="text-slate-800">{projects.length}</strong> project
+            {projects.length === 1 ? '' : 's'}
+          </span>
         </div>
       </div>
 
@@ -249,6 +320,18 @@ export default function AdminProjects() {
                         {project.title}
                       </Link>
                       <p className="text-xs text-slate-500">{project.category}</p>
+                      {project.tags?.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {project.tags.slice(0, 3).map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500"
+                            >
+                              #{tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="px-4 py-4">
                       <p className="font-medium text-slate-800">
@@ -309,7 +392,7 @@ export default function AdminProjects() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(project)}
+                          onClick={() => setDeleteTarget(project)}
                           className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                           title="Delete"
                         >
@@ -335,6 +418,20 @@ export default function AdminProjects() {
         clients={clients}
         project={editingProject}
         saving={saving}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        loading={deleting}
+        title="Delete Project"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" along with all milestones, updates, and activity history?`
+            : ''
+        }
+        confirmLabel="Delete Project"
       />
     </Layout>
   );

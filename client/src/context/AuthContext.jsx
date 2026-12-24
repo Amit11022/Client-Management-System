@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api/client';
 
 const AuthContext = createContext(null);
@@ -14,12 +14,15 @@ export function AuthProvider({ children }) {
   });
   const [token, setToken] = useState(() => localStorage.getItem('cms_token'));
   const [loading, setLoading] = useState(true);
+  const skipNextVerify = useRef(false);
 
   const persistSession = useCallback((nextToken, nextUser) => {
+    skipNextVerify.current = true;
     localStorage.setItem('cms_token', nextToken);
     localStorage.setItem('cms_user', JSON.stringify(nextUser));
     setToken(nextToken);
     setUser(nextUser);
+    setLoading(false);
   }, []);
 
   const clearSession = useCallback(() => {
@@ -31,6 +34,10 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    if (skipNextVerify.current) {
+      skipNextVerify.current = false;
+      return;
+    }
     async function verify() {
       if (!token) {
         if (active) setLoading(false);
@@ -83,7 +90,6 @@ export function AuthProvider({ children }) {
         loading,
         isAuthenticated: Boolean(user && token),
         isAdmin: user?.role === 'admin',
-        isClient: user?.role === 'client',
         login,
         register,
         logout,

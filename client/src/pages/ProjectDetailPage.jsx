@@ -11,10 +11,14 @@ import {
   Trash2,
   Send,
   Clock,
+  Pencil,
+  ShieldCheck,
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import { StatusBadge, PriorityBadge } from '../components/StatusBadge';
 import ProgressBar from '../components/ProgressBar';
+import ProjectModal from '../components/ProjectModal';
+import ConfirmModal from '../components/ConfirmModal';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -30,17 +34,21 @@ const PIPELINE_STEPS = ['Pending', 'In Progress', 'In Review', 'Completed'];
 
 export default function ProjectDetailPage() {
   const { id } = useParams();
-  const { isAdmin } = useAuth();
+  const { user, isAdmin } = useAuth();
   const navigate = useNavigate();
 
   const [project, setProject] = useState(null);
   const [activity, setActivity] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [milestoneTitle, setMilestoneTitle] = useState('');
   const [milestoneDue, setMilestoneDue] = useState('');
   const [comment, setComment] = useState('');
   const [progressDraft, setProgressDraft] = useState(0);
+  const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const loadProject = useCallback(async () => {
@@ -66,7 +74,7 @@ export default function ProjectDetailPage() {
       const { data } = await api.patch(`/projects/${id}/status`, { status: nextStatus });
       setProject(data.project);
       setProgressDraft(data.project.progress);
-      await loadProject();
+      if (data.activity) setActivity(data.activity);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -81,11 +89,35 @@ export default function ProjectDetailPage() {
         progress: Number(progressDraft),
       });
       setProject(data.project);
-      await loadProject();
+      if (data.activity) setActivity(data.activity);
     } catch (err) {
       setError(err.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleOpenEdit = async () => {
+    if (clients.length === 0) {
+      try {
+        const { data } = await api.get('/clients');
+        setClients(data.clients || []);
+      } catch (err) {
+        setError(err.message);
+        return;
+      }
+    }
+    setEditOpen(true);
+  };
+
+  const handleSaveEdit = async (payload) => {
+    setSaving(true);
+    try {
+      await api.put(`/projects/${id}`, payload);
+      setEditOpen(false);
+      await loadProject();
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -137,9 +169,10 @@ export default function ProjectDetailPage() {
     if (!comment.trim()) return;
     setBusy(true);
     try {
-      await api.post(`/projects/${id}/comments`, { message: comment.trim() });
+      const { data } = await api.post(`/projects/${id}/comments`, { message: comment.trim() });
+      setProject(data.project);
+      if (data.activity) setActivity(data.activity);
       setComment('');
-      await loadProject();
     } catch (err) {
       setError(err.message);
     } finally {
@@ -147,13 +180,27 @@ export default function ProjectDetailPage() {
     }
   };
 
-  const handleDeleteProject = async () => {
-    if (!window.confirm('Delete this project permanently?')) return;
+  const handleDeleteComment = async (commentId) => {
+    setBusy(true);
+    try {
+      const { data } = await api.delete(`/projects/${id}/comments/${commentId}`);
+      setProject(data.project);
+      if (data.activity) setActivity(data.activity);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    setBusy(true);
     try {
       await api.delete(`/projects/${id}`);
       navigate('/admin/projects', { replace: true });
     } catch (err) {
       setError(err.message);
+      setBusy(false);
     }
   };
 
@@ -194,10 +241,16 @@ export default function ProjectDetailPage() {
             Back
           </Link>
           {isAdmin && (
-            <button type="button" onClick={handleDeleteProject} className="btn-danger">
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </button>
+            <>
+              <button type="button" onClick={handleOpenEdit} className="btn-secondary">
+                <Pencil className="h-4 w-4" />
+                Edit
+              </button>
+              <button type="button" onClick={() => setDeleteOpen(true)} className="btn-danger">
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </button>
+            </>
           )}
         </div>
       }
@@ -319,6 +372,18 @@ export default function ProjectDetailPage() {
             <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">
               {project.description || 'No description provided for this project yet.'}
             </p>
+            {project.tags?.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {project.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
               <div className="flex items-center gap-2.5 text-sm">
                 <Calendar className="h-4 w-4 text-slate-400" />
@@ -463,16 +528,30 @@ export default function ProjectDetailPage() {
                       {getInitials(c.author?.name)}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          {c.author?.name || 'User'}
-                        </span>
-                        <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500 ring-1 ring-slate-200">
-                          {c.author?.role || 'member'}
-                        </span>
-                        <span className="text-xs text-slate-400">
-                          {timeAgo(c.createdAt)}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-slate-900">
+                            {c.author?.name || 'User'}
+                          </span>
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500 ring-1 ring-slate-200">
+                            {c.author?.role || 'member'}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {timeAgo(c.createdAt)}
+                          </span>
+                        </div>
+                        {(isAdmin || c.author?._id === user?._id) && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleDeleteComment(c._id)}
+                            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                            aria-label="Delete comment"
+                            title="Delete comment"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">
                         {c.message}
@@ -532,6 +611,14 @@ export default function ProjectDetailPage() {
                 <p className="pl-5 text-slate-500">{project.client.phone}</p>
               )}
             </div>
+            {project.createdBy && (
+              <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <ShieldCheck className="h-3.5 w-3.5 text-indigo-600" />
+                <span>
+                  Managed by <strong className="text-slate-700">{project.createdBy.name}</strong>
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="card-surface p-6">
@@ -558,6 +645,28 @@ export default function ProjectDetailPage() {
           </div>
         </div>
       </div>
+
+      {isAdmin && (
+        <>
+          <ProjectModal
+            isOpen={editOpen}
+            onClose={() => setEditOpen(false)}
+            onSubmit={handleSaveEdit}
+            clients={clients}
+            project={project}
+            saving={saving}
+          />
+          <ConfirmModal
+            isOpen={deleteOpen}
+            onClose={() => setDeleteOpen(false)}
+            onConfirm={handleConfirmDelete}
+            loading={busy}
+            title="Delete Project"
+            description={`Permanently delete "${project.title}" along with all milestones, updates, and activity history?`}
+            confirmLabel="Delete Project"
+          />
+        </>
+      )}
     </Layout>
   );
 }

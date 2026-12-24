@@ -79,6 +79,50 @@ export async function getClientById(req, res, next) {
   }
 }
 
+export async function createClient(req, res, next) {
+  try {
+    const { name, email, password, company, phone, industry, jobTitle } = req.body;
+
+    const existing = await User.findOne({ email: email.toLowerCase().trim() });
+    if (existing) {
+      return res.status(409).json({ message: 'An account with this email already exists.' });
+    }
+
+    const client = await User.create({
+      name,
+      email,
+      password,
+      role: 'client',
+      company: company || '',
+      phone: phone || '',
+      industry: industry || '',
+      jobTitle: jobTitle || '',
+    });
+
+    await logActivity({
+      actor: req.user._id,
+      client: client._id,
+      type: 'client_created',
+      summary: `${req.user.name} onboarded client ${client.name}${client.company ? ` (${client.company})` : ''}`,
+    });
+
+    res.status(201).json({
+      message: 'Client account created successfully.',
+      client: {
+        ...client.toSafeJSON(),
+        projectStats: {
+          totalProjects: 0,
+          activeProjects: 0,
+          completedProjects: 0,
+          totalBudget: 0,
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function toggleClientStatus(req, res, next) {
   try {
     const client = await User.findOne({ _id: req.params.id, role: 'client' });

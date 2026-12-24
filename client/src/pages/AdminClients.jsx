@@ -8,14 +8,22 @@ import {
   Building2,
   Power,
   Eye,
+  Plus,
+  Download,
 } from 'lucide-react';
 import Layout from '../components/Layout';
 import { AccountStatusBadge, StatusBadge } from '../components/StatusBadge';
 import ProgressBar from '../components/ProgressBar';
 import EmptyState from '../components/EmptyState';
 import Modal from '../components/Modal';
+import ClientModal from '../components/ClientModal';
 import api from '../api/client';
-import { formatCurrency, formatDate, getInitials } from '../utils/formatters';
+import {
+  formatCurrency,
+  formatDate,
+  getInitials,
+  downloadCSV,
+} from '../utils/formatters';
 
 export default function AdminClients() {
   const [clients, setClients] = useState([]);
@@ -24,7 +32,15 @@ export default function AdminClients() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selected, setSelected] = useState(null);
   const [selectedLoading, setSelectedLoading] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState('');
   const [error, setError] = useState('');
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3000);
+  };
 
   const loadClients = useCallback(async () => {
     setLoading(true);
@@ -81,11 +97,67 @@ export default function AdminClients() {
     }
   };
 
+  const handleCreateClient = async (payload) => {
+    setSaving(true);
+    try {
+      await api.post('/clients', payload);
+      setCreateOpen(false);
+      showToast('Client account created.');
+      await loadClients();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportCSV = () => {
+    downloadCSV(
+      `clients-${new Date().toISOString().split('T')[0]}.csv`,
+      ['Name', 'Email', 'Company', 'Industry', 'Phone', 'Total Projects', 'Total Budget (USD)', 'Status', 'Joined'],
+      clients.map((c) => [
+        c.name,
+        c.email,
+        c.company || '',
+        c.industry || '',
+        c.phone || '',
+        c.projectStats?.totalProjects ?? 0,
+        c.projectStats?.totalBudget ?? 0,
+        c.isActive ? 'Active' : 'Inactive',
+        formatDate(c.createdAt),
+      ])
+    );
+  };
+
   return (
     <Layout
       title="Client Directory"
       subtitle="View registered client organizations, project totals, and manage account access."
+      actions={
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={clients.length === 0}
+            className="btn-secondary"
+          >
+            <Download className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="btn-primary"
+          >
+            <Plus className="h-4 w-4" />
+            Add Client
+          </button>
+        </div>
+      }
     >
+      {toast && (
+        <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700">
+          {toast}
+        </div>
+      )}
       {error && (
         <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
@@ -281,6 +353,13 @@ export default function AdminClients() {
           </div>
         )}
       </Modal>
+
+      <ClientModal
+        isOpen={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={handleCreateClient}
+        saving={saving}
+      />
     </Layout>
   );
 }

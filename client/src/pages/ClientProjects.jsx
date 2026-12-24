@@ -8,6 +8,7 @@ import EmptyState from '../components/EmptyState';
 import api from '../api/client';
 import {
   PROJECT_STATUSES,
+  PROJECT_SORTS,
   formatCurrency,
   formatDate,
   isOverdue,
@@ -18,6 +19,7 @@ export default function ClientProjects() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [sortBy, setSortBy] = useState('-updatedAt');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -25,7 +27,7 @@ export default function ClientProjects() {
     async function load() {
       setLoading(true);
       try {
-        const params = {};
+        const params = { sort: sortBy };
         if (statusFilter !== 'All') params.status = statusFilter;
         if (search.trim()) params.search = search.trim();
         const { data } = await api.get('/projects', { params });
@@ -41,23 +43,37 @@ export default function ClientProjects() {
       active = false;
       clearTimeout(timer);
     };
-  }, [search, statusFilter]);
+  }, [search, statusFilter, sortBy]);
 
   return (
     <Layout
       title="My Projects"
       subtitle="Track every active, pending, and completed engagement for your account."
     >
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            className="input-field pl-9"
-            placeholder="Search projects..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      <div className="mb-5 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              className="input-field pl-9"
+              placeholder="Search title, description, tags..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <select
+            className="input-field sm:w-48"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            aria-label="Sort projects"
+          >
+            {PROJECT_SORTS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {['All', ...PROJECT_STATUSES].map((status) => (
@@ -127,17 +143,34 @@ export default function ClientProjects() {
                   <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">
                     {project.description || 'No description provided yet.'}
                   </p>
+                  {project.tags?.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {project.tags.slice(0, 4).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 <div className="mt-5 space-y-3 border-t border-slate-100 pt-4">
                   <ProgressBar value={project.progress} />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
                       <span className="flex items-center gap-1.5">
                         <Calendar className="h-3.5 w-3.5" />
                         <span className={isOverdue(project) ? 'font-semibold text-rose-600' : ''}>
                           {formatDate(project.dueDate)}
                         </span>
+                        {isOverdue(project) && (
+                          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700">
+                            Overdue
+                          </span>
+                        )}
                       </span>
                       <span>
                         Milestones: {doneMilestones}/{totalMilestones}

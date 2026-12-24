@@ -9,22 +9,23 @@ A full-stack **MERN** (MongoDB, Express, React, Node.js) Client Management Syste
   - Secure password hashing (`bcryptjs`) and JWT authentication with role-based access control (`client` / `admin`)
   - Profile management and password change page
 - **Project Tracking**
-  - Create, edit, filter, search, and delete projects assigned to registered clients
+  - Create, edit, filter, sort, search (including `#tags`), and delete projects assigned to registered clients
+  - Overdue-only filter toggle and one-click CSV export for projects and clients
   - Tracks category, priority (`Low`, `Medium`, `High`, `Urgent`), budget, start/due dates, tags, and overdue status
   - Milestones checklist with automatic progress calculation (`0–100%`)
-  - Threaded updates/comments between clients and administrators + activity audit trail
+  - Threaded updates/comments (with delete support for authors & admins) + activity audit trail
 - **Project Status Pipeline**
   - Stages: `Pending`, `In Progress`, `In Review`, `Completed`, `On Hold`
-  - Visual 4-stage pipeline stepper and progress slider on every project detail view
+  - Visual 4-stage pipeline stepper, progress slider, and inline edit modal on every project detail view
   - Quick inline status dropdown for admins inside the project tracking table
 - **Client Dashboard**
   - Personal KPI cards (Total Projects, In Progress, In Review/Done, Total Budget)
   - Project status donut chart, active project list, upcoming milestones, and recent updates
 - **Admin Dashboard**
   - Organization-wide KPI cards (Clients, Projects, Portfolio Budget, Overdue alerts)
-  - Interactive Recharts analytics (6-month started vs. completed bar chart, live status breakdown pie chart)
-  - Client directory with search, active/inactive account toggle, and project drill-down modal
-  - Live system-wide activity feed
+  - Interactive Recharts analytics (6-month Projects/Budget toggle bar chart, live status breakdown pie chart, priority breakdown)
+  - Client directory with manual client onboarding modal, CSV export, search, active/inactive toggle, and project drill-down modal
+  - Recently registered clients panel and live system-wide activity feed
 
 ## Tech Stack
 
@@ -97,9 +98,10 @@ A full-stack **MERN** (MongoDB, Express, React, Node.js) Client Management Syste
 | `GET` | `/api/dashboard/admin` | Admin | Aggregated admin KPIs, charts & activity |
 | `GET` | `/api/dashboard/client` | Client | Aggregated client KPIs, milestones & updates |
 | `GET` | `/api/clients` | Admin | List clients with project counts |
+| `POST` | `/api/clients` | Admin | Manually onboard a new client account |
 | `GET` | `/api/clients/:id` | Admin | Client profile and assigned projects |
 | `PATCH` | `/api/clients/:id/status` | Admin | Activate / deactivate client account |
-| `GET` | `/api/projects` | Auth | List projects (scoped for clients) |
+| `GET` | `/api/projects` | Auth | List projects (filter, search, sort, overdue) |
 | `GET` | `/api/projects/:id` | Auth | Project details + activity log |
 | `POST` | `/api/projects` | Admin | Create project |
 | `PUT` | `/api/projects/:id` | Admin | Update project details |
@@ -109,3 +111,4 @@ A full-stack **MERN** (MongoDB, Express, React, Node.js) Client Management Syste
 | `PATCH` | `/api/projects/:id/milestones/:milestoneId` | Admin | Toggle milestone & sync progress |
 | `DELETE` | `/api/projects/:id/milestones/:milestoneId` | Admin | Delete milestone |
 | `POST` | `/api/projects/:id/comments` | Auth | Post project update/comment |
+| `DELETE` | `/api/projects/:id/comments/:commentId` | Auth | Delete own comment (or any as admin) |

@@ -18,6 +18,28 @@ export const PROJECT_CATEGORIES = [
   'Consulting',
 ];
 
+export const PROJECT_SORTS = [
+  { value: '-updatedAt', label: 'Recently Updated' },
+  { value: '-createdAt', label: 'Newest First' },
+  { value: 'dueDate', label: 'Due Soonest' },
+  { value: '-budget', label: 'Highest Budget' },
+  { value: '-progress', label: 'Highest Progress' },
+  { value: 'title', label: 'Title (A–Z)' },
+];
+
+export const INDUSTRIES = [
+  'Technology / SaaS',
+  'E-Commerce',
+  'FinTech',
+  'Healthcare',
+  'Supply Chain',
+  'Real Estate',
+  'Education',
+  'Marketing & Media',
+  'Manufacturing',
+  'Other',
+];
+
 export const STATUS_META = {
   Pending: {
     bg: 'bg-slate-100',
@@ -57,10 +79,10 @@ export const STATUS_META = {
 };
 
 export const PRIORITY_META = {
-  Low: { bg: 'bg-slate-100', text: 'text-slate-600' },
-  Medium: { bg: 'bg-sky-50', text: 'text-sky-700' },
-  High: { bg: 'bg-orange-50', text: 'text-orange-700' },
-  Urgent: { bg: 'bg-rose-50', text: 'text-rose-700' },
+  Low: { bg: 'bg-slate-100', text: 'text-slate-600', color: '#64748b' },
+  Medium: { bg: 'bg-sky-50', text: 'text-sky-700', color: '#0284c7' },
+  High: { bg: 'bg-orange-50', text: 'text-orange-700', color: '#ea580c' },
+  Urgent: { bg: 'bg-rose-50', text: 'text-rose-700', color: '#e11d48' },
 };
 
 export function formatCurrency(value = 0) {
@@ -114,4 +136,25 @@ export function getInitials(name = '') {
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join('') || 'U';
+}
+
+export function downloadCSV(filename, headers, rows) {
+  const escape = (val) => {
+    const str = val === null || val === undefined ? '' : String(val);
+    return `"${str.replace(/"/g, '""')}"`;
+  };
+  const csv = [
+    headers.map(escape).join(','),
+    ...rows.map((row) => row.map(escape).join(',')),
+  ].join('\n');
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.setAttribute('download', filename);
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

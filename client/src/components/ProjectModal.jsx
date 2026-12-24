@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 import Modal from './Modal';
 import {
   PROJECT_STATUSES,
@@ -28,14 +28,17 @@ export default function ProjectModal({
     budget: '',
     startDate: '',
     dueDate: '',
+    tags: [],
     milestones: [],
   });
+  const [newTag, setNewTag] = useState('');
   const [newMilestone, setNewMilestone] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
     if (!isOpen) return;
     setError('');
+    setNewTag('');
     setNewMilestone('');
     if (project) {
       setForm({
@@ -49,6 +52,7 @@ export default function ProjectModal({
         budget: project.budget ?? '',
         startDate: formatDateInput(project.startDate),
         dueDate: formatDateInput(project.dueDate),
+        tags: Array.isArray(project.tags) ? project.tags : [],
         milestones: [],
       });
     } else {
@@ -63,10 +67,25 @@ export default function ProjectModal({
         budget: '',
         startDate: new Date().toISOString().split('T')[0],
         dueDate: '',
+        tags: [],
         milestones: [],
       });
     }
   }, [isOpen, project, clients]);
+
+  const handleAddTag = () => {
+    const trimmed = newTag.trim();
+    if (!trimmed || form.tags.includes(trimmed)) {
+      setNewTag('');
+      return;
+    }
+    setForm((prev) => ({ ...prev, tags: [...prev.tags, trimmed] }));
+    setNewTag('');
+  };
+
+  const handleRemoveTag = (tag) => {
+    setForm((prev) => ({ ...prev, tags: prev.tags.filter((t) => t !== tag) }));
+  };
 
   const handleAddMilestone = () => {
     const trimmed = newMilestone.trim();
@@ -284,6 +303,51 @@ export default function ProjectModal({
             value={form.progress}
             onChange={(e) => setForm({ ...form, progress: Number(e.target.value) })}
           />
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+            Tags (optional)
+          </label>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g., React, API, Q1"
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ',') {
+                  e.preventDefault();
+                  handleAddTag();
+                }
+              }}
+            />
+            <button type="button" onClick={handleAddTag} className="btn-secondary shrink-0">
+              <Plus className="h-4 w-4" />
+              Add
+            </button>
+          </div>
+          {form.tags.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {form.tags.map((tag) => (
+                <span
+                  key={tag}
+                  className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200"
+                >
+                  {tag}
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveTag(tag)}
+                    className="rounded-full p-0.5 text-indigo-500 hover:bg-indigo-100 hover:text-indigo-800 cursor-pointer"
+                    aria-label={`Remove tag ${tag}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
 
         {!isEditing && (

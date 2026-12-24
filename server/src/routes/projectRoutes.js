@@ -11,6 +11,7 @@ import {
   toggleMilestone,
   deleteMilestone,
   addComment,
+  deleteComment,
 } from '../controllers/projectController.js';
 import { PROJECT_STATUSES, PROJECT_PRIORITIES } from '../models/Project.js';
 import { protect, authorize } from '../middleware/auth.js';
@@ -82,5 +83,7 @@ router.post(
   validate,
   addComment
 );
+
+router.delete('/:id/comments/:commentId', deleteComment);
 
 export default router;

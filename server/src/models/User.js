@@ -80,7 +80,6 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 userSchema.methods.toSafeJSON = function () {
   return {
     _id: this._id,
-    id: this._id,
     name: this.name,
     email: this.email,
     role: this.role,

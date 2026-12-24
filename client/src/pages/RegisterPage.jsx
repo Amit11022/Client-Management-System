@@ -2,19 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Layers, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-
-const INDUSTRIES = [
-  'Technology / SaaS',
-  'E-Commerce',
-  'FinTech',
-  'Healthcare',
-  'Supply Chain',
-  'Real Estate',
-  'Education',
-  'Marketing & Media',
-  'Manufacturing',
-  'Other',
-];
+import { INDUSTRIES } from '../utils/formatters';
 
 export default function RegisterPage() {
   const { register } = useAuth();

@@ -30,10 +30,12 @@ import ProjectModal from '../components/ProjectModal';
 import api from '../api/client';
 import {
   STATUS_META,
+  PRIORITY_META,
   formatCurrency,
   formatDate,
   isOverdue,
   timeAgo,
+  getInitials,
 } from '../utils/formatters';
 
 export default function AdminDashboard() {
@@ -43,6 +45,7 @@ export default function AdminDashboard() {
   const [error, setError] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [trendMode, setTrendMode] = useState('projects');
 
   const loadDashboard = useCallback(async () => {
     try {
@@ -139,13 +142,38 @@ export default function AdminDashboard() {
 
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="card-surface p-6 lg:col-span-2">
-              <div className="mb-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
-                  Projects Over Last 6 Months
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Monthly project intake vs. completed deliveries
-                </p>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    {trendMode === 'projects'
+                      ? 'Projects Over Last 6 Months'
+                      : 'Monthly Portfolio Budget'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {trendMode === 'projects'
+                      ? 'Monthly project intake vs. completed deliveries'
+                      : 'Total project budget initiated per month'}
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg bg-slate-100 p-1">
+                  {[
+                    { key: 'projects', label: 'Projects' },
+                    { key: 'budget', label: 'Budget' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setTrendMode(tab.key)}
+                      className={`rounded-md px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        trendMode === tab.key
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-700'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
@@ -162,6 +190,11 @@ export default function AdminDashboard() {
                       tick={{ fontSize: 12, fill: '#64748b' }}
                       axisLine={false}
                       tickLine={false}
+                      tickFormatter={
+                        trendMode === 'budget'
+                          ? (v) => `$${Math.round(v / 1000)}k`
+                          : undefined
+                      }
                     />
                     <Tooltip
                       contentStyle={{
@@ -169,21 +202,38 @@ export default function AdminDashboard() {
                         border: '1px solid #e5eaf0',
                         fontSize: 12,
                       }}
+                      formatter={
+                        trendMode === 'budget'
+                          ? (value) => [formatCurrency(value), 'Budget']
+                          : undefined
+                      }
                     />
-                    <Bar
-                      dataKey="projects"
-                      name="Started"
-                      fill="#4f46e5"
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={36}
-                    />
-                    <Bar
-                      dataKey="completed"
-                      name="Completed"
-                      fill="#10b981"
-                      radius={[6, 6, 0, 0]}
-                      maxBarSize={36}
-                    />
+                    {trendMode === 'projects' ? (
+                      <>
+                        <Bar
+                          dataKey="projects"
+                          name="Started"
+                          fill="#4f46e5"
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={36}
+                        />
+                        <Bar
+                          dataKey="completed"
+                          name="Completed"
+                          fill="#10b981"
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={36}
+                        />
+                      </>
+                    ) : (
+                      <Bar
+                        dataKey="budget"
+                        name="Budget"
+                        fill="#4f46e5"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={44}
+                      />
+                    )}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -326,6 +376,82 @@ export default function AdminDashboard() {
                           {timeAgo(item.createdAt)}
                         </p>
                       </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="card-surface p-6">
+              <h2 className="font-display text-base font-bold text-slate-900">
+                Projects by Priority
+              </h2>
+              <p className="text-xs text-slate-500">Workload weight across active & past projects</p>
+              <div className="mt-5 space-y-3.5">
+                {(data?.priorityBreakdown || []).map((item) => {
+                  const total = stats.totalProjects || 1;
+                  const pct = Math.round((item.count / total) * 100);
+                  const meta = PRIORITY_META[item.priority] || PRIORITY_META.Medium;
+                  return (
+                    <div key={item.priority}>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-700">{item.priority}</span>
+                        <span className="text-slate-500">
+                          {item.count} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-2 rounded-full transition-all duration-300"
+                          style={{ width: `${pct}%`, backgroundColor: meta.color }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="card-surface p-6">
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h2 className="font-display text-base font-bold text-slate-900">
+                    Recently Registered Clients
+                  </h2>
+                  <p className="text-xs text-slate-500">Latest client accounts onboarded</p>
+                </div>
+                <Link
+                  to="/admin/clients"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                >
+                  View directory
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              {!data?.recentClients?.length ? (
+                <p className="text-sm text-slate-500">No clients registered yet.</p>
+              ) : (
+                <ul className="divide-y divide-slate-100">
+                  {data.recentClients.map((client) => (
+                    <li key={client._id} className="flex items-center justify-between gap-3 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-xs font-bold text-indigo-700">
+                          {getInitials(client.name)}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {client.name}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {client.company || client.email}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs text-slate-400">
+                        {formatDate(client.createdAt)}
+                      </span>
                     </li>
                   ))}
                 </ul>
