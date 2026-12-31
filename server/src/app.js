@@ -5,22 +5,40 @@ import authRoutes from './routes/authRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import clientRoutes from './routes/clientRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import { getDBStatus } from './config/db.js';
 import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
-  .split(',')
-  .map((o) => o.trim());
+function getAllowedOrigins() {
+  return (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+}
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin) || origin.startsWith('http://localhost:')) {
-        callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'));
+      if (!origin) return callback(null, true);
+
+      const normalized = origin.replace(/\/+$/, '');
+      const allowedOrigins = getAllowedOrigins();
+      const allowVercelPreviews =
+        process.env.ALLOW_VERCEL_PREVIEWS === 'true' && normalized.endsWith('.vercel.app');
+
+      if (
+        allowedOrigins.includes(normalized) ||
+        normalized.startsWith('http://localhost:') ||
+        normalized.startsWith('http://127.0.0.1:') ||
+        allowVercelPreviews
+      ) {
+        return callback(null, true);
       }
+
+      const corsError = new Error(`CORS blocked for origin: ${origin}`);
+      corsError.statusCode = 403;
+      return callback(corsError);
     },
     credentials: true,
   })
@@ -37,6 +55,7 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     service: 'ClientPulse API',
+    db: getDBStatus(),
     timestamp: new Date().toISOString(),
   });
 });

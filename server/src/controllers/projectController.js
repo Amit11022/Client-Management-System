@@ -31,6 +31,9 @@ export async function getProjects(req, res, next) {
     if (priority && priority !== 'All') filter.priority = priority;
 
     if (overdue === 'true') {
+      if (filter.status === 'Completed') {
+        return res.json({ projects: [], count: 0 });
+      }
       filter.dueDate = { $lt: new Date(), $ne: null };
       filter.status = filter.status || { $ne: 'Completed' };
     }

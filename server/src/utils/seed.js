@@ -1,11 +1,9 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import mongoose from 'mongoose';
 import { connectDB } from '../config/db.js';
 import User from '../models/User.js';
 import Project from '../models/Project.js';
 import Activity from '../models/Activity.js';
-
-dotenv.config();
 
 const daysFromNow = (days) => {
   const d = new Date();
